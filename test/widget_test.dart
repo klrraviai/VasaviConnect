@@ -13,6 +13,8 @@ void main() {
 
     expect(find.textContaining('DEMO MODE'), findsOneWidget);
     expect(find.text('Community highlights'), findsOneWidget);
+    expect(find.text('Address'), findsOneWidget);
+    expect(find.textContaining('DEMO ADDRESS'), findsOneWidget);
   });
 
   testWidgets('Login UI validates required fields', (tester) async {

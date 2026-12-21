@@ -347,10 +347,83 @@ class DashboardPage extends StatelessWidget {
                   SizedBox(width: 16),
                   Expanded(child: _CelebrationPreview()),
                 ]),
+              const SizedBox(height: 20),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final itemWidth = constraints.maxWidth < 600
+                          ? constraints.maxWidth
+                          : (constraints.maxWidth - 32) / 3;
+                      return Wrap(
+                        spacing: 16,
+                        runSpacing: 16,
+                        children: [
+                          SizedBox(
+                            width: itemWidth,
+                            child: const _ContactInfo(
+                              icon: Icons.location_on_outlined,
+                              title: 'Address',
+                              value: 'Manikonda, Hyderabad, Telangana · DEMO ADDRESS',
+                            ),
+                          ),
+                          SizedBox(
+                            width: itemWidth,
+                            child: const _ContactInfo(
+                              icon: Icons.phone_outlined,
+                              title: 'Phone',
+                              value: 'Add organization phone · DEMO',
+                            ),
+                          ),
+                          SizedBox(
+                            width: itemWidth,
+                            child: const _ContactInfo(
+                              icon: Icons.email_outlined,
+                              title: 'Email',
+                              value: 'Add organization email · DEMO',
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class _ContactInfo extends StatelessWidget {
+  const _ContactInfo({required this.icon, required this.title, required this.value});
+  final IconData icon;
+  final String title;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            CircleAvatar(
+              radius: 16,
+              backgroundColor: const Color(0xFFF1E7E9),
+              foregroundColor: const Color(0xFF7A1E32),
+              child: Icon(icon, size: 16),
+            ),
+            const SizedBox(width: 8),
+            Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w600))),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(value, style: const TextStyle(fontSize: 14, color: Colors.black54)),
+      ],
     );
   }
 }
