@@ -1,24 +1,23 @@
 # Vasavi Connect – Manikonda
 
-Phase 1 Flutter prototype for Sri Vasavi Mata Organization, Manikonda.
+Phase 2 Flutter prototype for Sri Vasavi Mata Organization, Manikonda.
 
 ## Included
 
 - Responsive dashboard for web and mobile widths
 - Demo events and member directory screens
 - Notifications and profile screens
-- Login and registration UI previews with client-side validation
-- Admin dashboard and donation placeholders
-- Clearly labelled synthetic demonstration data
+- Supabase-ready login and registration flows
+- Membership registration application submission
+- Admin and donation previews
+- Synthetic demonstration data remains clearly labelled
 
 ## Not included
 
-- Real authentication
-- Supabase or other backend connection
-- Real member records
+- Real organization-specific data
 - Payment processing
 - Push, email, WhatsApp or SMS delivery
-- Production authorization
+- Production authorization review
 
 These features must not be presented as active until securely implemented and reviewed.
 
@@ -37,6 +36,29 @@ cd vasavi_connect
 flutter pub get
 flutter run -d chrome
 ```
+
+## Configure Supabase securely
+
+Create a Supabase project, then start Flutter with public, non-secret configuration values:
+
+```bash
+flutter run -d chrome \
+  --dart-define=SUPABASE_URL=https://YOUR_PROJECT.supabase.co \
+  --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
+```
+
+Do not put project keys or secrets in source files. Enable email confirmation and configure allowed redirect URLs in Supabase Auth before using real accounts.
+
+Apply migrations in the Supabase SQL editor in filename order:
+
+1. `supabase/migrations/202612210001_initial_schema.sql`
+2. `supabase/migrations/202612220002_harden_phase2.sql`
+3. `supabase/migrations/202612230003_fix_registration_and_family_rls.sql`
+4. `supabase/migrations/202612240004_app_features_and_security.sql`
+
+The publishable key is intended for client applications. Never place a Supabase service-role/secret key in Flutter or source control.
+
+For local development, copy `.env.local.example` to `.env.local`; never commit `.env.local`. Load values into Flutter with your local tooling or pass `--dart-define` values when launching.
 
 ## Validation
 
