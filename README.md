@@ -55,6 +55,8 @@ Apply migrations in the Supabase SQL editor in filename order:
 2. `supabase/migrations/202612220002_harden_phase2.sql`
 3. `supabase/migrations/202612230003_fix_registration_and_family_rls.sql`
 4. `supabase/migrations/202612240004_app_features_and_security.sql`
+5. `supabase/migrations/202612260003_fix_profile_policy.sql`
+6. `supabase/migrations/202612260005_member_self_service.sql`
 
 The publishable key is intended for client applications. Never place a Supabase service-role/secret key in Flutter or source control.
 

@@ -209,13 +209,6 @@ class _AppShellState extends State<AppShell> {
       _authSubscription = Supabase.instance.client.auth.onAuthStateChange
           .listen((data) {
             if (mounted) setState(() => _demoMode = data.session == null);
-            if (mounted && data.event == AuthChangeEvent.passwordRecovery) {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const ChangePasswordPage(recoveryMode: true),
-                ),
-              );
-            }
           });
     }
   }
@@ -1407,93 +1400,46 @@ class _ProfilePageState extends State<ProfilePage> {
   bool _loading = false;
   String _fullName = 'Ravi Sharma';
 
-  final _fullNameController = TextEditingController();
-  final _phoneController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _familyNameController = TextEditingController();
-  final _familyMemberController = TextEditingController();
-  String _familyId = '';
-  String _familyRecordId = '';
-  String _applicationId = '';
-  String _applicationStatus = 'submitted';
-
   @override
   void initState() {
     super.initState();
     _loadProfile();
   }
 
-  @override
-  void dispose() {
-    _fullNameController.dispose();
-    _phoneController.dispose();
-    _emailController.dispose();
-    _familyNameController.dispose();
-    _familyMemberController.dispose();
-    super.dispose();
-  }
-
   Future<void> _loadProfile() async {
     if (!_supabaseInitialized ||
-        Supabase.instance.client.auth.currentUser == null) return;
-
+        Supabase.instance.client.auth.currentUser == null) {
+      return;
+    }
     final client = Supabase.instance.client;
     final user = client.auth.currentUser!;
     setState(() => _loading = true);
     try {
-      final profile = await client
-          .from('user_profiles')
-          .select('full_name,phone')
-          .eq('id', user.id)
-          .maybeSingle();
-      final preferences = await client
-          .from('privacy_preferences')
-          .select('show_phone,birthday_greetings,email_notifications')
-          .eq('user_id', user.id)
-          .maybeSingle();
-      final familyMember = await client
-          .from('family_members')
-          .select('id,family_id,full_name,relationship,is_adult')
-          .eq('user_id', user.id)
-          .maybeSingle();
-      Map<String, dynamic>? family;
-      if (familyMember != null) {
-        family = await client
-            .from('families')
-            .select('id,family_id,family_name')
-            .eq('id', familyMember['family_id'])
-            .maybeSingle();
-      }
-      final application = await client
-          .from('membership_applications')
-          .select('id,status,rejection_reason')
-          .eq('applicant_id', user.id)
-          .maybeSingle();
-
+      final results = await Future.wait([
+        client
+            .from('user_profiles')
+            .select('full_name')
+            .eq('id', user.id)
+            .maybeSingle(),
+        client
+            .from('privacy_preferences')
+            .select('show_phone,birthday_greetings,email_notifications')
+            .eq('user_id', user.id)
+            .maybeSingle(),
+      ]);
       if (!mounted) return;
+      final profile = results[0];
+      final preferences = results[1];
       setState(() {
-        _fullName = (profile?['full_name'] as String?)?.trim().isNotEmpty == true
+        _fullName = (profile?['full_name'] as String?)?.isNotEmpty == true
             ? profile!['full_name'] as String
             : user.email ?? 'Member';
-        _fullNameController.text = _fullName;
-        _phoneController.text = profile?['phone']?.toString() ?? '';
-        _emailController.text = user.email ?? '';
         if (preferences != null) {
           _phoneVisible = preferences['show_phone'] as bool? ?? false;
-          _birthdayGreetings = preferences['birthday_greetings'] as bool? ?? false;
-          _emailNotifications = preferences['email_notifications'] as bool? ?? true;
-        }
-        if (family != null) {
-          _familyRecordId = family['id'].toString();
-          _familyId = family['family_id']?.toString() ?? '';
-          _familyNameController.text = family['family_name']?.toString() ?? '';
-        }
-        if (familyMember != null) {
-          _familyMemberController.text = familyMember['full_name']?.toString() ?? '';
-        }
-        if (application != null) {
-          _applicationId = application['id'].toString();
-          _applicationStatus = application['status']?.toString() ?? 'submitted';
+          _birthdayGreetings =
+              preferences['birthday_greetings'] as bool? ?? false;
+          _emailNotifications =
+              preferences['email_notifications'] as bool? ?? true;
         }
       });
     } catch (error) {
@@ -1538,169 +1484,6 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  Future<void> _updateProfile() async {
-    if (!_supabaseInitialized ||
-        Supabase.instance.client.auth.currentUser == null) return;
-    final user = Supabase.instance.client.auth.currentUser!;
-    try {
-      await Supabase.instance.client.from('user_profiles').update({
-        'full_name': _fullNameController.text.trim(),
-        'phone': _phoneController.text.trim(),
-      }).eq('id', user.id);
-
-      final newEmail = _emailController.text.trim();
-      if (newEmail.isNotEmpty && newEmail != user.email) {
-        await Supabase.instance.client.auth.updateUser(UserAttributes(email: newEmail));
-      }
-    } on AuthException catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
-    } on PostgrestException catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
-    }
-  }
-
-  Future<void> _updateFamily() async {
-    if (!_supabaseInitialized ||
-        Supabase.instance.client.auth.currentUser == null) return;
-    final user = Supabase.instance.client.auth.currentUser!;
-    if (_familyRecordId.isEmpty) return;
-    try {
-      await Supabase.instance.client.from('families').update({
-        'family_name': _familyNameController.text.trim(),
-      }).eq('id', _familyRecordId);
-      await Supabase.instance.client.from('family_members').update({
-        'full_name': _familyMemberController.text.trim(),
-        'relationship': 'Self',
-      }).eq('user_id', user.id);
-    } on PostgrestException catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
-    }
-  }
-
-  Future<void> _submitApplication() async {
-    if (!_supabaseInitialized ||
-        Supabase.instance.client.auth.currentUser == null || _applicationId.isEmpty) return;
-    try {
-      await Supabase.instance.client.from('membership_applications').update({
-        'status': 'draft',
-      }).eq('id', _applicationId).eq('applicant_id', Supabase.instance.client.auth.currentUser!.id);
-      if (!mounted) return;
-      setState(() {
-        _applicationStatus = 'draft';
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Application withdrawn and kept as draft')),
-      );
-    } on PostgrestException catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
-    }
-  }
-
-  Future<void> _saveProfile() async {
-    final client = Supabase.instance.client;
-    final user = client.auth.currentUser;
-    if (user == null) return;
-
-    if (_fullNameController.text.trim().length < 3) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter a valid full name')),
-      );
-      return;
-    }
-
-    setState(() => _loading = true);
-    try {
-      await client.from('user_profiles').update({
-        'full_name': _fullNameController.text.trim(),
-        'phone': _phoneController.text.trim(),
-      }).eq('id', user.id);
-
-      final newEmail = _emailController.text.trim();
-      if (newEmail.isNotEmpty && newEmail != user.email) {
-        await client.auth.updateUser(UserAttributes(email: newEmail));
-      }
-
-      if (_familyRecordId.isNotEmpty) {
-        await client.from('families').update({
-          'family_name': _familyNameController.text.trim(),
-        }).eq('id', _familyRecordId);
-        await client.from('family_members').update({
-          'full_name': _familyMemberController.text.trim(),
-          'relationship': 'Self',
-        }).eq('user_id', user.id);
-      }
-
-      await client.from('privacy_preferences').upsert({
-        'user_id': user.id,
-        'show_phone': _phoneVisible,
-        'birthday_greetings': _birthdayGreetings,
-        'email_notifications': _emailNotifications,
-      }, onConflict: 'user_id');
-
-      if (!mounted) return;
-      setState(() => _fullName = _fullNameController.text.trim());
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Profile and account details saved')),
-      );
-    } on AuthException catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
-    } on PostgrestException catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _changePassword() async {
-    await showDialog<void>(
-      context: context,
-      builder: (_) => const ChangePasswordPage(recoveryMode: false),
-    );
-  }
-
-  Future<void> _submitSupportRequest() async {
-    final client = Supabase.instance.client;
-    final user = client.auth.currentUser;
-    if (user == null) return;
-    final controller = TextEditingController();
-    final result = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Request account assistance'),
-        content: TextField(
-          controller: controller,
-          maxLines: 4,
-          decoration: const InputDecoration(
-            labelText: 'Describe the issue',
-            hintText: 'Family correction, application correction, or account issue',
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('Submit')),
-        ],
-      ),
-    );
-    controller.dispose();
-    if (result == null || result.isEmpty) return;
-
-    try {
-      final profile = await client.from('user_profiles').select('organization_id').eq('id', user.id).maybeSingle();
-      await client.from('account_support_requests').insert({
-        'organization_id': profile!['organization_id'],
-        'user_id': user.id,
-        'request_type': 'member_edit_assistance',
-        'message': result,
-      });
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Account assistance request submitted')),
-      );
-    } on PostgrestException catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Center(
@@ -1739,61 +1522,9 @@ class _ProfilePageState extends State<ProfilePage> {
                   Text(
                     _supabaseInitialized &&
                             Supabase.instance.client.auth.currentUser != null
-                        ? 'Authenticated account · Membership status: $_applicationStatus'
+                        ? 'Authenticated account · Membership approval may be pending'
                         : 'Demo approved member · Family ID FM-001',
                   ),
-                  const SizedBox(height: 20),
-                  TextField(
-                    controller: _fullNameController,
-                    decoration: const InputDecoration(labelText: 'Full name'),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _phoneController,
-                    decoration: const InputDecoration(labelText: 'Mobile number'),
-                    keyboardType: TextInputType.phone,
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _emailController,
-                    decoration: const InputDecoration(labelText: 'Email address'),
-                    keyboardType: TextInputType.emailAddress,
-                  ),
-                  if (_familyRecordId.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _familyNameController,
-                      decoration: const InputDecoration(labelText: 'Family name'),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _familyMemberController,
-                      decoration: const InputDecoration(labelText: 'Primary member name'),
-                    ),
-                    const SizedBox(height: 8),
-                    Text('Family ID: $_familyId'),
-                  ],
-                  const SizedBox(height: 8),
-                  Text(
-                    'Application status: $_applicationStatus',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 12),
-                  if (_applicationStatus == 'submitted')
-                    FilledButton(
-                      onPressed: _submitApplication,
-                      child: const Text('Withdraw application'),
-                    ),
-                  if (_applicationStatus == 'under_review')
-                    const Text(
-                      'Your application is under review by the admin.',
-                      style: TextStyle(color: Colors.orange),
-                    ),
-                  if (_applicationStatus == 'rejected')
-                    const Text(
-                      'Your application has been rejected.',
-                      style: TextStyle(color: Colors.red),
-                    ),
                   const SizedBox(height: 20),
                   const Divider(),
                   SwitchListTile(
@@ -1821,18 +1552,9 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                   const SizedBox(height: 8),
                   FilledButton.icon(
-                    onPressed: _saveProfile,
+                    onPressed: _savePreferences,
                     icon: const Icon(Icons.save_outlined),
-                    label: const Text('Save changes'),
-                  ),
-                  const SizedBox(height: 12),
-                  TextButton(
-                    onPressed: _changePassword,
-                    child: const Text('Change password'),
-                  ),
-                  TextButton(
-                    onPressed: _submitSupportRequest,
-                    child: const Text('Request account assistance'),
+                    label: const Text('Save preferences'),
                   ),
                 ],
               ),
@@ -1975,10 +1697,7 @@ class _LoginPageState extends State<LoginPage> {
     }
 
     try {
-      await Supabase.instance.client.auth.resetPasswordForEmail(
-        email,
-        redirectTo: Uri.base.origin,
-      );
+      await Supabase.instance.client.auth.resetPasswordForEmail(email);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Password reset email sent')),
@@ -2591,148 +2310,20 @@ class _AdminPageState extends State<AdminPage> {
   }
 }
 
-class ChangePasswordPage extends StatefulWidget {
-  const ChangePasswordPage({super.key, this.recoveryMode = false});
-  final bool recoveryMode;
-
-  @override
-  State<ChangePasswordPage> createState() => _ChangePasswordPageState();
+bool isValidEmail(String value) {
+  final email = value.trim();
+  return RegExp(r"^[^@\s]+@[^@\s]+\.[^@\s]+$").hasMatch(email);
 }
 
-class _ChangePasswordPageState extends State<ChangePasswordPage> {
-  final _formKey = GlobalKey<FormState>();
-  final _passwordController = TextEditingController();
-  final _confirmController = TextEditingController();
-  bool _loading = false;
+bool isValidIndianMobile(String value) {
+  final digits = value.replaceAll(RegExp(r'\D'), '');
+  return digits.length == 10 && RegExp(r'^[6-9][0-9]{9}$').hasMatch(digits);
+}
 
-  @override
-  dispose() {
-    _passwordController.dispose();
-    _confirmController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    setState(() => _loading = true);
-    try {
-      final user = Supabase.instance.client.auth.currentUser;
-      if (user == null) throw AuthException('User not authenticated');
-
-      await Supabase.instance.client.auth.updateUser(
-        user.id,
-        password: _passwordController.text.trim(),
-      );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Password changed successfully')),
-        );
-        Navigator.pop(context);
-      }
-    } on AuthException catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error.message)));
-      }
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Failed to change password')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final title = widget.recoveryMode
-        ? 'Set a new password'
-        : 'Change your password';
-    final subtitle = widget.recoveryMode
-        ? 'Enter a new password for your account'
-        : 'Keep your account secure';
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('Password management')),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        title,
-                        style: const TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        subtitle,
-                        style: const TextStyle(color: Colors.black54),
-                      ),
-                      const SizedBox(height: 24),
-                      TextFormField(
-                        controller: _passwordController,
-                        obscureText: true,
-                        decoration: const InputDecoration(
-                          labelText: 'New password',
-                        ),
-                        validator: (value) =>
-                            value == null || value.isEmpty
-                            ? 'Enter a new password'
-                            : null,
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _confirmController,
-                        obscureText: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Confirm password',
-                        ),
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Confirm your password';
-                          }
-                          if (value != _passwordController.text.trim()) {
-                            return 'Passwords do not match';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 24),
-                      FilledButton(
-                        onPressed: _loading ? null : _submit,
-                        child: _loading
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Text('Continue'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+bool isStrongPassword(String value) {
+  final password = value.trim();
+  return password.length >= 8 &&
+      RegExp(r'[A-Z]').hasMatch(password) &&
+      RegExp(r'[a-z]').hasMatch(password) &&
+      RegExp(r'[0-9]').hasMatch(password);
 }
