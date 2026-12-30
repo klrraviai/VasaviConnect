@@ -1,9 +1,43 @@
 import 'dart:async';
 
+import 'package:audioplayers/audioplayers.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 bool _supabaseInitialized = false;
+final AudioPlayer _appAudioPlayer = AudioPlayer();
+final ValueNotifier<bool> _appMusicPlaying = ValueNotifier<bool>(false);
+final ValueNotifier<bool> _appMusicMuted = ValueNotifier<bool>(false);
+
+Future<void> _tryStartAppMusic() async {
+  try {
+    await _appAudioPlayer.setReleaseMode(ReleaseMode.release);
+    await _appAudioPlayer.setVolume(_appMusicMuted.value ? 0 : 1);
+
+    if (_appAudioPlayer.state == PlayerState.paused) {
+      await _appAudioPlayer.resume();
+    } else if (_appAudioPlayer.state != PlayerState.playing) {
+      await _appAudioPlayer.play(
+        AssetSource('audio/Om Namo Venkatesaya Ringtone Mp3 Download.mp3'),
+      );
+    }
+  } catch (_) {
+    // Browsers may block autoplay; the first user interaction retries playback.
+  }
+}
+
+Future<void> _toggleAppMusic() async {
+  if (_appAudioPlayer.state == PlayerState.playing) {
+    await _appAudioPlayer.pause();
+  } else {
+    await _tryStartAppMusic();
+  }
+}
+
+Future<void> _toggleAppMusicMute() async {
+  _appMusicMuted.value = !_appMusicMuted.value;
+  await _appAudioPlayer.setVolume(_appMusicMuted.value ? 0 : 1);
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,6 +57,10 @@ Future<void> main() async {
   }
 
   runApp(const VasaviConnectApp());
+  _appAudioPlayer.onPlayerStateChanged.listen((state) {
+    _appMusicPlaying.value = state == PlayerState.playing;
+  });
+  unawaited(_tryStartAppMusic());
 }
 
 class VasaviConnectApp extends StatelessWidget {
@@ -68,93 +106,146 @@ class WelcomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Container(
-        width: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF7A1E32), Color(0xFF4A1020)],
-          ),
-        ),
-        child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 620),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
+      body: GestureDetector(
+        onTap: _tryStartAppMusic,
+        behavior: HitTestBehavior.opaque,
+        child: Stack(
+          children: [
+            Container(
+              width: double.infinity,
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFF7A1E32), Color(0xFF4A1020)],
+                ),
+              ),
+              child: SafeArea(
+                child: Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(24),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 620),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 112,
+                            height: 112,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: const Color(0xFFC69A42),
+                                width: 3,
+                              ),
+                            ),
+                            alignment: Alignment.center,
+                            child: const Text(
+                              'VM',
+                              style: TextStyle(
+                                color: Color(0xFF7A1E32),
+                                fontSize: 36,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 28),
+                          const Text(
+                            'Vasavi Connect',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 34,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Sri Vasavi Mata Organization · Manikonda',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 16,
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          const Text(
+                            'A secure community prototype for members, families, events and trust administration.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: Colors.white, height: 1.5),
+                          ),
+                          const SizedBox(height: 28),
+                          SizedBox(
+                            width: 220,
+                            child: FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFFC69A42),
+                                foregroundColor: const Color(0xFF351018),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 16,
+                                ),
+                              ),
+                              onPressed: () {
+                                unawaited(_tryStartAppMusic());
+                                Navigator.pushReplacement(
+                                  context,
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => const AppShell(),
+                                  ),
+                                );
+                              },
+                              child: const Text('Enter demo app'),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          const Text(
+                            'Demonstration mode · Synthetic data only',
+                            style: TextStyle(
+                              color: Colors.white60,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 8,
+              right: 12,
+              child: SafeArea(
+                child: Row(
                   children: [
-                    Container(
-                      width: 112,
-                      height: 112,
-                      decoration: BoxDecoration(
+                    ValueListenableBuilder<bool>(
+                      valueListenable: _appMusicPlaying,
+                      builder: (context, isPlaying, _) => IconButton(
+                        tooltip: isPlaying ? 'Pause music' : 'Play music',
+                        onPressed: _toggleAppMusic,
                         color: Colors.white,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: const Color(0xFFC69A42),
-                          width: 3,
-                        ),
-                      ),
-                      alignment: Alignment.center,
-                      child: const Text(
-                        'VM',
-                        style: TextStyle(
-                          color: Color(0xFF7A1E32),
-                          fontSize: 36,
-                          fontWeight: FontWeight.w900,
+                        icon: Icon(
+                          isPlaying ? Icons.pause_circle : Icons.play_circle,
                         ),
                       ),
                     ),
-                    const SizedBox(height: 28),
-                    const Text(
-                      'Vasavi Connect',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
+                    ValueListenableBuilder<bool>(
+                      valueListenable: _appMusicMuted,
+                      builder: (context, isMuted, _) => IconButton(
+                        tooltip: isMuted ? 'Unmute music' : 'Mute music',
+                        onPressed: _toggleAppMusicMute,
                         color: Colors.white,
-                        fontSize: 34,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Sri Vasavi Mata Organization · Manikonda',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white70, fontSize: 16),
-                    ),
-                    const SizedBox(height: 24),
-                    const Text(
-                      'A secure community prototype for members, families, events and trust administration.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white, height: 1.5),
-                    ),
-                    const SizedBox(height: 28),
-                    SizedBox(
-                      width: 220,
-                      child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFFC69A42),
-                          foregroundColor: const Color(0xFF351018),
-                          padding: const EdgeInsets.symmetric(vertical: 16),
+                        icon: Icon(
+                          isMuted ? Icons.volume_off : Icons.volume_up,
                         ),
-                        onPressed: () => Navigator.pushReplacement(
-                          context,
-                          MaterialPageRoute(builder: (_) => const AppShell()),
-                        ),
-                        child: const Text('Enter demo app'),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'Demonstration mode · Synthetic data only',
-                      style: TextStyle(color: Colors.white60, fontSize: 12),
                     ),
                   ],
                 ),
               ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -234,7 +325,7 @@ class _AppShellState extends State<AppShell> {
 
     return Scaffold(
       appBar: AppBar(
-        title: compact
+        title: width < 900
             ? const Text(
                 'Vasavi Connect',
                 style: TextStyle(fontWeight: FontWeight.w800),
@@ -300,6 +391,22 @@ class _AppShellState extends State<AppShell> {
             icon: const Icon(Icons.login),
           ),
           const SizedBox(width: 8),
+          ValueListenableBuilder<bool>(
+            valueListenable: _appMusicPlaying,
+            builder: (context, isPlaying, _) => IconButton(
+              tooltip: isPlaying ? 'Pause music' : 'Play music',
+              onPressed: _toggleAppMusic,
+              icon: Icon(isPlaying ? Icons.pause_circle : Icons.play_circle),
+            ),
+          ),
+          ValueListenableBuilder<bool>(
+            valueListenable: _appMusicMuted,
+            builder: (context, isMuted, _) => IconButton(
+              tooltip: isMuted ? 'Unmute music' : 'Mute music',
+              onPressed: _toggleAppMusicMute,
+              icon: Icon(isMuted ? Icons.volume_off : Icons.volume_up),
+            ),
+          ),
         ],
       ),
       body: Column(
