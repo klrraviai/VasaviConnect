@@ -34,8 +34,10 @@ These features must not be presented as active until securely implemented and re
 ```bash
 cd vasavi_connect
 flutter pub get
-flutter run -d chrome
+./scripts/run_web.sh
 ```
+
+The script loads Supabase values from `.env.local`. In VS Code, use **Run and Debug → Vasavi Connect (Chrome)**.
 
 ## Configure Supabase securely
 
